@@ -1,0 +1,65 @@
+version: '3.8'
+
+services:
+  # MongoDB Database
+  mongodb:
+    image: mongo:7.0
+    container_name: creatorchain-db
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password
+      MONGO_INITDB_DATABASE: creatorchain
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - creatorchain
+
+  # Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: creatorchain-backend
+    ports:
+      - "5000:5000"
+    environment:
+      MONGO_URI: mongodb://admin:password@mongodb:27017/creatorchain?authSource=admin
+      ETHEREUM_RPC_URL: ${ETHEREUM_RPC_URL}
+      JWT_SECRET: ${JWT_SECRET}
+      PORT: 5000
+      NODE_ENV: development
+    depends_on:
+      - mongodb
+    networks:
+      - creatorchain
+    volumes:
+      - ./backend/src:/app/src
+
+  # Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: creatorchain-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      VITE_API_URL: http://localhost:5000
+      VITE_RPC_URL: ${VITE_RPC_URL}
+      VITE_CONTRACT_ADDRESS: ${VITE_CONTRACT_ADDRESS}
+    depends_on:
+      - backend
+    networks:
+      - creatorchain
+    volumes:
+      - ./frontend/src:/app/src
+
+volumes:
+  mongodb_data:
+    driver: local
+
+networks:
+  creatorchain:
+    driver: bridge
